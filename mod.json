@@ -1,0 +1,284 @@
+{
+  "geode": "6.0.0",
+  "gd": {
+    "win": "2.2091"
+  },
+  "version": "v1.0.0",
+  "id": "filiphov.fc",
+  "name": "FilipHov FC",
+  "developer": "FilipHov",
+  "description": "Frame window counter: record, scan, replay.",
+  "settings": {
+    "t-general": {
+      "type": "title",
+      "name": "General"
+    },
+    "enabled": {
+      "type": "bool",
+      "name": "Enable mod",
+      "default": true,
+      "description": "Master switch for recording, scanning, playback and the counter."
+    },
+    "show-counter": {
+      "type": "bool",
+      "name": "Show counter",
+      "default": true,
+      "description": "Show or hide the on-screen counter."
+    },
+    "toggle-key": {
+      "type": "keybind",
+      "name": "Show / hide key",
+      "default": "F7",
+      "category": "gameplay"
+    },
+    "t-scan": {
+      "type": "title",
+      "name": "Frame Window"
+    },
+    "deep-scan": {
+      "type": "bool",
+      "name": "Deep Scan",
+      "default": false,
+      "description": "Each trial must survive to the end of the recording. Much slower."
+    },
+    "scan-range": {
+      "type": "int",
+      "name": "Frame Window Size",
+      "default": 12,
+      "min": 1,
+      "max": 48,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Most ticks tested earlier and later. A result that reaches it shows as N+."
+    },
+    "horizon": {
+      "type": "int",
+      "name": "Survival ticks",
+      "default": 120,
+      "min": 10,
+      "max": 960,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Without Deep Scan, ticks to survive after the next input."
+    },
+    "scan-budget": {
+      "type": "int",
+      "name": "Scan ms per frame",
+      "default": 8,
+      "min": 1,
+      "max": 50,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Higher scans faster but lowers FPS while scanning."
+    },
+    "t-show": {
+      "type": "title",
+      "name": "Information"
+    },
+    "show-rows": {
+      "type": "bool",
+      "name": "Frame window values",
+      "default": true,
+      "description": "Count of inputs per window size."
+    },
+    "max-row": {
+      "type": "int",
+      "name": "Rows up to",
+      "default": 5,
+      "min": 1,
+      "max": 12,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Larger windows are grouped together."
+    },
+    "show-last": {
+      "type": "bool",
+      "name": "Last input window",
+      "default": true
+    },
+    "show-info": {
+      "type": "bool",
+      "name": "Additional frame info",
+      "default": false,
+      "description": "Tick, input number and early / late offsets."
+    },
+    "show-fps": {
+      "type": "bool",
+      "name": "Show FPS",
+      "default": true
+    },
+    "unit": {
+      "type": "string",
+      "name": "Window unit",
+      "default": "frames",
+      "one-of": [
+        "frames",
+        "ms"
+      ]
+    },
+    "tps": {
+      "type": "int",
+      "name": "Physics TPS (for ms)",
+      "default": 240,
+      "min": 60,
+      "max": 960,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Only converts frames to ms. It does not change the game."
+    },
+    "precision": {
+      "type": "int",
+      "name": "Decimal precision",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "update-hz": {
+      "type": "int",
+      "name": "Updates per second",
+      "default": 10,
+      "min": 1,
+      "max": 60,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "t-circles": {
+      "type": "title",
+      "name": "Circles"
+    },
+    "circles": {
+      "type": "bool",
+      "name": "Circles",
+      "default": true,
+      "description": "Draw a ring and the window at each input during playback."
+    },
+    "circle-size": {
+      "type": "float",
+      "name": "Circle size",
+      "default": 18.0,
+      "min": 6.0,
+      "max": 60.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "circle-color": {
+      "type": "color",
+      "name": "Circle color",
+      "default": "#00e5ff"
+    },
+    "t-look": {
+      "type": "title",
+      "name": "Position and Style"
+    },
+    "pos-x": {
+      "type": "float",
+      "name": "Position X (%)",
+      "default": 2.0,
+      "min": 0.0,
+      "max": 100.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "pos-y": {
+      "type": "float",
+      "name": "Position Y (%)",
+      "default": 90.0,
+      "min": 0.0,
+      "max": 100.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "scale": {
+      "type": "float",
+      "name": "Scale",
+      "default": 1.0,
+      "min": 0.3,
+      "max": 3.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "text-size": {
+      "type": "float",
+      "name": "Text size",
+      "default": 0.4,
+      "min": 0.2,
+      "max": 1.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "opacity": {
+      "type": "int",
+      "name": "Opacity",
+      "default": 255,
+      "min": 0,
+      "max": 255,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "bg-opacity": {
+      "type": "int",
+      "name": "Background opacity",
+      "default": 110,
+      "min": 0,
+      "max": 255,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "text-color": {
+      "type": "color",
+      "name": "Text color",
+      "default": "#ffffff"
+    },
+    "bg-color": {
+      "type": "color",
+      "name": "Background color",
+      "default": "#000000"
+    },
+    "tight-color": {
+      "type": "color",
+      "name": "Tight window color",
+      "default": "#ff5555"
+    },
+    "tight": {
+      "type": "int",
+      "name": "Tight if window is at most",
+      "default": 2,
+      "min": 0,
+      "max": 12,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+build*/
+*.geode
+core_test*
+graphify-out/
