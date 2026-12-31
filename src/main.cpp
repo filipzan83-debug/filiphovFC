@@ -92,7 +92,7 @@ void drawRing(PlayLayer* pl, int index) {
     std::array<CCPoint, segments> points;
     for (int k = 0; k < segments; ++k) {
         float a = k * 6.2831853f / segments;
-        points[k] = {r * cosf(a), r * sinf(a)};
+        points[k] = CCPoint{r * cosf(a), r * sinf(a)};
     }
 
     auto ring = CCDrawNode::create();
