@@ -5,7 +5,7 @@ Frame window counter for Geometry Dash 2.2091, Windows, Geode 6.0.0 or newer 6.x
 ## Status
 
 **This source has not been compiled against the Geode SDK or run in the game.**
-Only the platform-independent scan logic (`src/core.hpp`) is tested. No `.geode` file is included.
+Only the platform-independent scan logic (`src/core.hpp`) is tested. The 1.1.0 visuals have never been seen on screen. No `.geode` file is included.
 Treat the first build as the first compile check.
 
 ## Build
@@ -61,6 +61,7 @@ If the unchanged recording cannot be replayed, the scan stops and says so.
 - [ ] Builds with SDK 6.0.0
 - [ ] Wrong code shows an error; right code unlocks; stays unlocked after restart
 - [ ] Record, scan and play a short level; check one window by hand in frame stepper
+- [ ] Counter and circles look right at several scales and text sizes, with Colorful values and Animations on and off
 - [ ] Change every setting and confirm the effect; restart and confirm it persists
 - [ ] Repeat at 60, 240 and 1000+ FPS: windows must be identical
 - [ ] Compare FPS with the mod on and off

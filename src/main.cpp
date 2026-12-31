@@ -12,6 +12,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <deque>
 
 #include "core.hpp"
 #include "hud.hpp"
@@ -25,6 +26,8 @@ namespace {
 enum class Mode { Idle, Recording, Scanning, Playing };
 
 constexpr int kRingTag = 0x46433031;
+// shortcut: only the newest rings stay, so long levels do not pile up draw calls. Raise if more must be visible.
+constexpr size_t kMaxRings = 48;
 
 struct Session {
     int levelID = 0;
@@ -43,6 +46,7 @@ struct Session {
     int lastInput = -1;
 
     Hud* hud = nullptr;  // owned by PlayLayer
+    std::deque<CCNode*> rings;  // children of the object layer, oldest first
     Clock::time_point since = Clock::now();
     int frames = 0;
     double fps = 0;
@@ -53,9 +57,18 @@ bool isPlayLayer(GJBaseGameLayer* layer) {
 }
 
 void clearRings() {
+    S.rings.clear();
     auto pl = PlayLayer::get();
     if (!pl || !pl->m_objectLayer) return;
     while (auto node = pl->m_objectLayer->getChildByTag(kRingTag)) node->removeFromParent();
+}
+
+bool isTight(Window const& w) { return w.size() <= num("tight"); }
+
+// Ring and "Last" colour: the palette, or the two user colours with colourful values off.
+ccColor3B accentColor(Window const& w, char const* normal) {
+    if (!opt<bool>("colorful")) return opt<ccColor3B>(isTight(w) ? "tight-color" : normal);
+    return windowColor(std::min(w.size(), num("max-row") + 1));
 }
 
 std::string windowText(int ticks, bool capped) {
@@ -72,22 +85,51 @@ void drawRing(PlayLayer* pl, int index) {
     auto player = in.p1 ? pl->m_player1 : pl->m_player2;
     if (!player) return;
 
-    auto color = ccc4FFromccc3B(opt<ccColor3B>(w.size() <= num("tight") ? "tight-color" : "circle-color"));
+    auto rgb = accentColor(w, "circle-color");
+    auto light = mix(rgb, {255, 255, 255}, .55f);
     float r = real("circle-size");
+    constexpr int segments = 40;
+    std::array<CCPoint, segments> points;
+    for (int k = 0; k < segments; ++k) {
+        float a = k * 6.2831853f / segments;
+        points[k] = {r * cosf(a), r * sinf(a)};
+    }
+
     auto ring = CCDrawNode::create();
-    CCPoint last{r, 0.f};
-    for (int k = 1; k <= 24; ++k) {
-        float a = k * 6.2831853f / 24.f;
-        CCPoint p{r * cosf(a), r * sinf(a)};
-        ring->drawSegment(last, p, 1.f, color);
-        last = p;
+    // Dark disc for contrast, soft outer glow, then a ring shaded from top (light) to bottom.
+    ring->drawDot({0.f, 0.f}, r, {0.f, 0.f, 0.f, .3f});
+    auto glow = ccc4FFromccc3B(rgb);
+    glow.a = .25f;
+    ring->drawPolygon(points.data(), segments, {0.f, 0.f, 0.f, 0.f}, r * .18f, glow);
+    for (int k = 0; k < segments; ++k) {
+        auto const& from = points[k];
+        auto const& to = points[(k + 1) % segments];
+        float t = (from.y + to.y) / (4.f * r) + .5f;
+        ring->drawSegment(from, to, std::max(.8f, r * .07f), ccc4FFromccc3B(mix(rgb, light, t)));
+    }
+    // With palette colours, a second outline still marks tight windows in the user's tight colour.
+    if (isTight(w) && opt<bool>("colorful")) {
+        auto warn = ccc4FFromccc3B(opt<ccColor3B>("tight-color"));
+        for (int k = 0; k < segments; ++k)
+            ring->drawSegment(points[k] * 1.25f, points[(k + 1) % segments] * 1.25f, .7f, warn);
     }
     ring->setPosition(player->getPosition());
+
     auto label = CCLabelBMFont::create(windowText(w.size(), w.capped).c_str(), "bigFont.fnt");
-    label->setScale(0.35f);
-    label->setPositionY(r + 9.f);
+    label->setScale(r / 50.f);
+    label->setColor(light);
+    label->setPositionY(r * 1.5f);
     ring->addChild(label);
+    if (opt<bool>("animations")) {
+        ring->setScale(1.7f);
+        ring->runAction(CCEaseBackOut::create(CCScaleTo::create(.22f, 1.f)));
+    }
     pl->m_objectLayer->addChild(ring, 10000, kRingTag);
+    S.rings.push_back(ring);
+    if (S.rings.size() > kMaxRings) {
+        S.rings.front()->removeFromParent();
+        S.rings.pop_front();
+    }
 }
 
 // Restarts the level from the very beginning.
@@ -186,18 +228,28 @@ void refreshHud(PlayLayer* pl) {
     S.since = now;
     if (!S.hud) return;
 
-    std::string text;
-    text.reserve(256);
-    auto out = std::back_inserter(text);
-    bool tight = false;
+    std::vector<Line> lines;
     if (opt<bool>("enabled") && opt<bool>("show-counter")) {
-        if (S.mode == Mode::Recording) fmt::format_to(out, "REC {}\n", S.macro.size());
+        auto textColor = opt<ccColor3B>("text-color");
+        auto dim = mix(textColor, {120, 130, 150}, .5f);
+        bool colorful = opt<bool>("colorful");
+        if (S.mode == Mode::Recording)
+            lines.push_back({"", fmt::format("REC {}", S.macro.size()), {255, 77, 94}, 1.f, true});
         if (S.mode == Mode::Scanning)
-            fmt::format_to(out, "SCAN {}/{}\n", std::max(0, S.scan.index()), S.scan.count());
-        if (opt<bool>("show-fps")) fmt::format_to(out, "FPS {:.{}f}\n", S.fps, num("precision"));
+            lines.push_back({"", fmt::format("SCAN {}/{}", std::max(0, S.scan.index()), S.scan.count()),
+                {255, 209, 64}, 1.f, true});
 
         auto const& results = S.scan.results;
         bool playing = S.mode == Mode::Playing;
+        Window const* last = nullptr;
+        if (playing && S.lastInput >= 0 && S.lastInput < static_cast<int>(results.size())
+            && results[S.lastInput].done)
+            last = &results[S.lastInput];
+        // The newest window is the headline.
+        if (last && opt<bool>("show-last"))
+            lines.push_back({"Last", windowText(last->size(), last->capped),
+                isTight(*last) ? opt<ccColor3B>("tight-color") : accentColor(*last, "text-color"), 1.4f, true, true});
+
         // During playback the counts grow as inputs happen; otherwise they are totals.
         int shown = playing ? S.lastInput + 1 : static_cast<int>(results.size());
         if (opt<bool>("show-rows") && !results.empty()) {
@@ -208,27 +260,21 @@ void refreshHud(PlayLayer* pl) {
                 if (results[i].done && S.macro[i].down && !(results[i].capped && results[i].size() <= rows))
                     ++counts[std::min(results[i].size(), rows + 1) - 1];
             for (int k = 0; k <= rows; ++k)
-                fmt::format_to(out, "{}: {}\n",
-                    k < rows ? windowText(k + 1, false) : windowText(rows + 1, true), counts[k]);
+                lines.push_back({k < rows ? windowText(k + 1, false) : windowText(rows + 1, true),
+                    fmt::format("{}", counts[k]), colorful ? windowColor(k + 1) : textColor, 1.f, true, true});
         }
-        if (playing && S.lastInput >= 0 && S.lastInput < static_cast<int>(results.size())) {
-            auto const& w = results[S.lastInput];
-            if (w.done) {
-                tight = w.size() <= num("tight");
-                if (opt<bool>("show-last")) fmt::format_to(out, "Last {}\n", windowText(w.size(), w.capped));
-                if (opt<bool>("show-info"))
-                    fmt::format_to(out, "Early {} Late +{}\n", w.lo, w.hi);
-            }
+        if (opt<bool>("show-info")) {
+            if (last) lines.push_back({"", fmt::format("Early {}  Late +{}", last->lo, last->hi), dim, .7f});
+            lines.push_back({"", fmt::format("Tick {}  Input {}/{}", pl->m_gameState.m_currentProgress,
+                std::max(0, S.lastInput + 1), S.macro.size()), dim, .7f});
         }
-        if (opt<bool>("show-info"))
-            fmt::format_to(out, "Tick {} Input {}/{}\n", pl->m_gameState.m_currentProgress,
-                std::max(0, S.lastInput + 1), S.macro.size());
+        if (opt<bool>("show-fps"))
+            lines.push_back({"", fmt::format("FPS {:.{}f}", S.fps, num("precision")), dim, .7f});
     }
-    if (!text.empty()) text.pop_back();
 
     auto win = CCDirector::get()->getWinSize();
     S.hud->setPosition({win.width * real("pos-x") / 100.f, win.height * real("pos-y") / 100.f});
-    S.hud->show(text, tight);
+    S.hud->show(lines);
 }
 
 class ActivationPopup : public Popup {
@@ -322,16 +368,22 @@ class HubPopup : public Popup {
     }
 
     void preview(float) {
-        std::string text;
+        std::vector<Line> lines;
         if (opt<bool>("show-counter")) {
-            if (opt<bool>("show-fps")) text += fmt::format("FPS {:.{}f}\n", 240.0, num("precision"));
+            auto textColor = opt<ccColor3B>("text-color");
+            auto dim = mix(textColor, {120, 130, 150}, .5f);
+            bool colorful = opt<bool>("colorful");
+            auto color = [&](int size) { return colorful ? windowColor(size) : textColor; };
+            if (opt<bool>("show-last"))
+                lines.push_back({"Last", windowText(3, false), color(3), 1.4f, true});
             if (opt<bool>("show-rows"))
-                text += windowText(1, false) + ": 2\n" + windowText(2, false) + ": 5\n";
-            if (opt<bool>("show-last")) text += "Last " + windowText(3, false) + "\n";
-            if (opt<bool>("show-info")) text += "Early -1 Late +1\n";
+                for (int k = 1; k <= 3; ++k)
+                    lines.push_back({windowText(k, false), fmt::format("{}", k * 3 - 1), color(k), 1.f, true});
+            if (opt<bool>("show-info")) lines.push_back({"", "Early -1  Late +1", dim, .7f});
+            if (opt<bool>("show-fps"))
+                lines.push_back({"", fmt::format("FPS {:.{}f}", 240.0, num("precision")), dim, .7f});
         }
-        if (!text.empty()) text.pop_back();
-        m_preview->show(text, false);
+        m_preview->show(lines);
     }
 
     void run(void (*action)(PlayLayer*), bool needsMacro) {
