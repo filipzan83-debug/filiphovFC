@@ -1,3 +1,7 @@
+# v1.4.0
+
+- Activation key removed.
+
 # v1.3.0
 
 - Daily keys from the website, valid 24 hours.
