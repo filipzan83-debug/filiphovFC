@@ -1,4 +1,4 @@
-// g++ -std=c++20 -Isrc -I<json>/include -I<GDReplayFormat>/include test/import_test.cpp -lz
+// g++ -std=c++23 -Isrc -I<json>/include -I<GDReplayFormat>/include test/import_test.cpp -lz
 #include "import.hpp"
 #include <gdr/gdr.hpp>
 #include <zlib.h>
