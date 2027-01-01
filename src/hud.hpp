@@ -11,7 +11,6 @@ template <class T>
 T opt(char const* key) { return Mod::get()->getSettingValue<T>(key); }
 inline int num(char const* key) { return static_cast<int>(opt<int64_t>(key)); }
 inline float real(char const* key) { return static_cast<float>(opt<double>(key)); }
-inline bool unlocked() { return Mod::get()->getSavedValue<bool>("unlocked", false); }
 
 // One colour per window size, so a counter row and its rings always match.
 inline ccColor3B windowColor(int size) {

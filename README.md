@@ -1,17 +1,16 @@
 # FilipHov FC (`filiphov.fc`)
 
-Frame window counter for Geometry Dash 2.2091, Windows, Geode 6.0.0 or newer 6.x.
+Frame window counter for Geometry Dash 2.2091, Windows and Android64, Geode 6.0.0 or newer 6.x.
 
 ## Status
 
-**This source has not been compiled against the Geode SDK or run in the game.**
-Only the platform-independent scan logic (`src/core.hpp`) is tested. The 1.1.0 visuals have never been seen on screen. No `.geode` file is included.
-Treat the first build as the first compile check.
+Compiles and packages for Android64 (test build with an unofficial NDK r29). The Windows build has not been compiled.
+**Nothing has been run in the game.** Only the scan and import logic (`src/core.hpp`, `src/import.hpp`) is tested.
 
 ## Build
 
-With GitHub (nothing to install): push this folder to a repository, open **Actions**, run
-**Build FilipHov FC**, and download the `filiphov.fc` artifact.
+With GitHub: push this folder (including `.github`) to a repository, open **Actions**, run
+**Build FilipHov FC**, and download the `filiphov.fc` artifact. One `.geode` for Windows and Android64.
 
 Locally (Windows): install Visual Studio 2022 (Desktop C++), CMake and the Geode CLI, then:
 
@@ -22,21 +21,24 @@ Locally (Windows): install Visual Studio 2022 (Desktop C++), CMake and the Geode
 
 ## Install
 
-Copy `filiphov.fc.geode` to `<Geometry Dash folder>\geode\mods\` and restart the game.
+- Windows: copy `filiphov.fc.geode` to `<Geometry Dash folder>\geode\mods\`.
+- Android: in game open **Geode > Mods > install from file** and pick the `.geode`.
+
+Restart the game. F7 exists only on a keyboard; on a phone use **FC > Settings > Show counter**.
 
 ## Use
 
-1. On the main menu, enter the activation code `ganrbx809`. This is a local gate, not security.
-2. Open a level, turn on practice mode, pause, press **FC**.
-3. **Record**, then play. Recording ends when you die, finish, or press **FC**.
-4. **Scan**. It replays the level many times. Pausing pauses it.
-5. **Play** shows rings and windows at each click.
+1. Open a level, turn on practice mode, pause, press **FC**, enter the code `ganrbx809` (asked every time; a local gate, not security).
+2. **Record**, then play. Deaths rewind to the checkpoint. Recording ends when you complete the level or press **Stop**.
+   Or **Import macro**: `.gdr`, `.gdr2`, `.gdr.json`, `.cml`.
+3. **Scan**. It replays the level many times. Pausing pauses it.
+4. **Play** shows rings and windows at each click. Turn on **ms / Hz** for the bottom readout.
 
-`F7` shows or hides the counter. All settings are under **FC > Settings**.
+CBF mode measures edges to 1/8 tick. Live recording in this mod is still whole ticks; sub-tick inputs come from imported macros.
 
 ## How a window is measured
 
-Each input is moved one physics tick earlier at a time, then later, while all others stay fixed.
+Each press is moved one physics tick earlier at a time, then later, while all others stay fixed.
 The window is the number of passing positions. 1 tick is 1 frame at 240 TPS, whatever your FPS is.
 
 - Normal scan: survive until a set number of ticks after the next input.
@@ -48,8 +50,9 @@ If the unchanged recording cannot be replayed, the scan stops and says so.
 ## Limits, compared with FB Frame Counter
 
 - No live counting while you play by hand. Windows come from scanning a recording.
-- No Click Between Frames / sub-tick timing. Turn CBF off.
-- No macro import, pathfinder, click sounds, video export or manual editing.
+- Turn the Click Between Frames mod off; CBF mode here is separate and experimental.
+- A practice recording across checkpoints may not replay exactly; the scan then says so.
+- No .mhr, .echo, .ybot, .slc or .tcm import; no pathfinder, click sounds, video export or manual editing.
 - Recordings and results are lost when you open another level or close the game.
 - Scanning restarts the level for every trial, so long levels are slow.
 - Levels with random triggers may not replay the same way. Noclip mods break scanning.
@@ -58,8 +61,10 @@ If the unchanged recording cannot be replayed, the scan stops and says so.
 
 ## Test checklist (not yet done)
 
-- [ ] Builds with SDK 6.0.0
-- [ ] Wrong code shows an error; right code unlocks; stays unlocked after restart
+- [ ] Windows build passes; Android build loads on a phone
+- [ ] Wrong code shows an error; code is asked on every click
+- [ ] Die several times while recording (hold through a respawn too), finish, then scan
+- [ ] Import each format; CBF on and off; dual mode
 - [ ] Record, scan and play a short level; check one window by hand in frame stepper
 - [ ] Counter and circles look right at several scales and text sizes, with Colorful values and Animations on and off
 - [ ] Change every setting and confirm the effect; restart and confirm it persists

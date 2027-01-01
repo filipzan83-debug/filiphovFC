@@ -1,3 +1,14 @@
+# v1.2.0
+
+- Android64 support and a GitHub Actions build.
+- Recording continues through practice deaths until the level is completed (or Stop).
+- The activation code is asked every time the FC icon is clicked.
+- Macro import: .gdr, .gdr2, .gdr.json, .cml.
+- CBF mode: 1/8 tick window edges and sub-tick playback (experimental).
+- Optional ms / Hz readout for each click.
+- Scan skips releases and draws half as often.
+- Settings for menu size, icon position and icon size.
+
 # v1.1.0
 
 - Redesigned counter: gradient panel, one color per window size, aligned columns, large last window.

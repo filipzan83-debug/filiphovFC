@@ -2,6 +2,7 @@
 // Game-independent logic, so it can be tested without Geometry Dash (test/core_test.cpp).
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -14,16 +15,41 @@ inline bool validCode(std::string_view s) {
     return s == "ganrbx809";
 }
 
+// All times are stored in 1/kSub of a physics tick, so sub-tick (CBF) inputs fit in an int.
+constexpr int kSub = 8;
+
 struct Input { int tick; int button; bool down; bool p1; };
 
+// Rounds every input to a whole tick (CBF off).
+inline std::vector<Input> snap(std::vector<Input> m) {
+    for (auto& in : m) in.tick = (in.tick + kSub / 2) / kSub * kSub;
+    return m;
+}
+
+// Practice respawn: drop everything from the checkpoint on, then match what the game is holding now.
+inline void rewind(std::vector<Input>& m, int tick, std::function<bool(int button, bool p1)> const& held) {
+    std::erase_if(m, [tick](Input const& in) { return in.tick >= tick; });
+    for (bool p1 : {true, false})
+        for (int button = 1; button <= 3; ++button) {
+            auto last = std::find_if(m.rbegin(), m.rend(),
+                [&](Input const& in) { return in.button == button && in.p1 == p1; });
+            if (last == m.rend()) continue;
+            bool now = held(button, p1);
+            if (now != last->down) m.push_back({tick, button, now, p1});
+        }
+}
+
 struct Window {
-    int lo = 0, hi = 0;   // earliest and latest passing offset, in physics ticks
+    int lo = 0, hi = 0;   // earliest and latest passing offset, in 1/kSub ticks
     bool capped = false;  // hit the scan range: the real window may be wider
     bool done = false;
-    int size() const { return hi - lo + 1; }
+    // Width in 1/kSub ticks, counted in steps of the precision that was scanned.
+    int step = kSub;
+    int size() const { return hi - lo + step; }
 };
 
-// Moves one input at a time: earlier until it fails, then later until it fails.
+// Moves one press at a time: whole ticks earlier until it fails, then later; with fine < kSub the
+// edge is then bisected. Releases are not measured: nothing ever displays them.
 // The caller replays `replay` from the level start and reports whether it survived to `goal`.
 class Scanner {
 public:
@@ -31,15 +57,18 @@ public:
     std::vector<Input> replay;
     int goal = 0;
 
-    void start(std::vector<Input> macro, int endTick, int range, int horizon, bool deep) {
+    void start(std::vector<Input> macro, int endTick, int range, int horizon, bool deep, int fine = kSub) {
         m_macro = std::move(macro);
         m_end = endTick; m_range = range; m_horizon = horizon; m_deep = deep;
-        results.assign(m_macro.size(), {});
+        m_fine = fine;
+        results.assign(m_macro.size(), {0, 0, false, false, fine});
+        lastDone = -1;
         replay = m_macro;
         goal = m_end;
         m_i = -1;  // -1 is the baseline: the unmodified macro must survive
         m_done = m_failed = false;
     }
+    int lastDone = -1;  // newest measured input
     bool done() const { return m_done; }
     bool failed() const { return m_failed; }  // baseline did not reproduce
     int index() const { return m_i; }
@@ -49,26 +78,46 @@ public:
         if (m_done) return;
         if (m_i < 0) {
             if (!survived) { m_failed = m_done = true; return; }
-            m_i = 0; m_dir = -1; m_off = 0;
+            m_i = -1;
+            nextPress();
             return advance();
         }
-        auto& w = results[m_i];
-        if (survived) {
-            (m_dir < 0 ? w.lo : w.hi) = m_off;
-            if (std::abs(m_off) >= m_range) { w.capped = true; turn(); }
-        }
-        else turn();
+        record(survived);
         advance();
     }
 
 private:
     std::vector<Input> m_macro;
     int m_end = 0, m_range = 0, m_horizon = 0, m_i = 0, m_dir = -1, m_off = 0;
+    int m_good = 0, m_bad = 0, m_fine = kSub;  // farthest passing offset, nearest failing one
+    bool m_failedSide = false;
     bool m_deep = false, m_done = true, m_failed = false;
 
+    void side(int dir) { m_dir = dir; m_good = m_off = 0; m_failedSide = false; }
+
+    void nextPress() {
+        do ++m_i; while (m_i < count() && !m_macro[m_i].down);
+        side(-1);
+    }
+
     void turn() {
-        if (m_dir < 0) { m_dir = 1; m_off = 0; }
-        else { results[m_i].done = true; ++m_i; m_dir = -1; m_off = 0; }
+        if (m_dir < 0) side(1);
+        else {
+            results[m_i].done = true;
+            lastDone = m_i;
+            nextPress();
+        }
+    }
+
+    void record(bool survived) {
+        auto& w = results[m_i];
+        if (survived) {
+            m_good = m_off;
+            (m_dir < 0 ? w.lo : w.hi) = m_off;
+            if (std::abs(m_off) >= m_range) { w.capped = true; return turn(); }
+        }
+        else { m_bad = m_off; m_failedSide = true; }
+        if (m_failedSide && std::abs(m_bad - m_good) <= m_fine) turn();
     }
 
     // An input may not cross another input of the same button and player.
@@ -90,10 +139,12 @@ private:
 
     void advance() {
         while (m_i < count()) {
-            int off = m_off + m_dir;
-            int tick = m_macro[m_i].tick + off;
-            if (!allowed(tick)) { turn(); continue; }
-            m_off = off;
+            // Coarse: one whole tick further out. After a failure: bisect towards the edge.
+            m_off = m_failedSide
+                ? m_good + (m_bad - m_good) / 2 / m_fine * m_fine
+                : m_dir * std::min(std::abs(m_good) + kSub, m_range);
+            int tick = m_macro[m_i].tick + m_off;
+            if (!allowed(tick)) { record(false); continue; }
             replay = m_macro;
             replay[m_i].tick = tick;
             std::stable_sort(replay.begin(), replay.end(),

@@ -1,9 +1,10 @@
 {
   "geode": "6.0.0",
   "gd": {
-    "win": "2.2091"
+    "win": "2.2091",
+    "android": "2.2091"
   },
-  "version": "v1.1.0",
+  "version": "v1.2.0",
   "id": "filiphov.fc",
   "name": "FilipHov FC",
   "developer": "FilipHov",
@@ -291,6 +292,78 @@
         "slider": true,
         "input": true
       }
+    },
+    "t-window": {
+      "type": "title",
+      "name": "Window, Icon, Macros"
+    },
+    "window-scale": {
+      "type": "float",
+      "name": "Menu window size",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 1.2,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "icon-x": {
+      "type": "float",
+      "name": "Icon position X (%)",
+      "default": 7.0,
+      "min": 3.0,
+      "max": 97.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "icon-y": {
+      "type": "float",
+      "name": "Icon position Y (%)",
+      "default": 93.0,
+      "min": 4.0,
+      "max": 96.0,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "icon-scale": {
+      "type": "float",
+      "name": "Icon size",
+      "default": 0.7,
+      "min": 0.3,
+      "max": 1.5,
+      "control": {
+        "slider": true,
+        "input": true
+      }
+    },
+    "cbf": {
+      "type": "bool",
+      "name": "CBF mode",
+      "default": false,
+      "description": "Measure window edges to 1/8 tick and replay sub-tick macro inputs. Slower scan. Experimental."
+    },
+    "show-ms-hz": {
+      "type": "bool",
+      "name": "ms / Hz of each click",
+      "default": false,
+      "description": "Shown at the bottom while scanning and playing."
+    },
+    "import-offset": {
+      "type": "int",
+      "name": "Import offset (ticks)",
+      "default": 0,
+      "min": -5,
+      "max": 5,
+      "control": {
+        "slider": true,
+        "input": true
+      },
+      "description": "Shifts an imported macro if it dies right away."
     }
   }
 }
