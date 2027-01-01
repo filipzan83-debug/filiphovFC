@@ -1,3 +1,9 @@
+# v1.3.0
+
+- Daily keys from the website, valid 24 hours.
+- The key is asked once per game start.
+- Get key and Paste buttons.
+
 # v1.2.0
 
 - Android64 support and a GitHub Actions build.

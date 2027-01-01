@@ -9,17 +9,22 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/async.hpp>
+#include <Geode/utils/crypto.hpp>
+#include <Geode/utils/general.hpp>
+#include <Geode/utils/web.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <ctime>
 #include <deque>
 
 #include "core.hpp"
 #include "hud.hpp"
 #include "import.hpp"
+#include "key.hpp"
 
 using namespace geode::prelude;
 using namespace fc;
@@ -51,7 +56,7 @@ struct Session {
     bool passThrough = false;  // let our own and the game's reset inputs through
     bool completed = false;
     bool resetting = false;    // ignore the game's own inputs during a practice respawn
-    bool unlocked = false;     // code entered this session (HUD and F7)
+    bool unlocked = false;     // code entered since the game started
     int lastInput = -1;
     CCLabelBMFont* msLabel = nullptr;  // owned by PlayLayer
 
@@ -373,16 +378,17 @@ class ActivationPopup : public Popup {
 
     bool init(geode::Function<void()> onUnlock) {
         m_unlocked = std::move(onUnlock);
-        if (!Popup::init(320.f, 190.f)) return false;
+        if (!Popup::init(340.f, 190.f)) return false;
         this->setTitle("FilipHov FC");
         auto size = m_mainLayer->getContentSize();
 
-        auto info = CCLabelBMFont::create("Enter your activation code.", "chatFont.fnt");
+        auto info = CCLabelBMFont::create("Enter your key. Once per game start.", "chatFont.fnt");
         info->setScale(0.6f);
         info->setPosition({size.width / 2, size.height - 55.f});
         m_mainLayer->addChild(info);
 
-        m_input = TextInput::create(220.f, "Activation code");
+        m_input = TextInput::create(280.f, "Activation key");
+        m_input->setCommonFilter(CommonFilter::Any);
         m_input->setPosition({size.width / 2, size.height - 95.f});
         m_mainLayer->addChild(m_input);
 
@@ -390,8 +396,9 @@ class ActivationPopup : public Popup {
         menu->setPosition({0.f, 0.f});
         m_mainLayer->addChild(menu);
         auto unlock = CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Unlock"), [this](auto) {
-            if (!validCode(m_input->getString())) {
-                FLAlertLayer::create("Error", "<cr>Incorrect activation code.</c>", "OK")->show();
+            auto sha = [](std::string_view data) { return geode::sha256(data).toString(); };
+            if (!validKey(m_input->getString(), std::time(nullptr), FC_SECRET, sha)) {
+                FLAlertLayer::create("Error", "<cr>Wrong or expired key.</c>", "OK")->show();
                 return;
             }
             S.unlocked = true;
@@ -401,6 +408,17 @@ class ActivationPopup : public Popup {
         });
         unlock->setPosition({size.width / 2, 40.f});
         menu->addChild(unlock);
+        auto paste = CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Paste"), [this](auto) {
+            m_input->setString(geode::utils::clipboard::read());
+        });
+        paste->setPosition({size.width * 0.18f, 40.f});
+        menu->addChild(paste);
+        auto get = CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Get key"), [](auto) {
+            if (*kSite) web::openLinkInBrowser(kSite);
+            else FLAlertLayer::create("FilipHov FC", "The key website is not set in this build.", "OK")->show();
+        });
+        get->setPosition({size.width * 0.82f, 40.f});
+        menu->addChild(get);
         return true;
     }
 
@@ -735,7 +753,8 @@ class $modify(FCPauseLayer, PauseLayer) {
         auto spr = ButtonSprite::create("FC");
         spr->setScale(real("icon-scale"));
         menu->addChild(CCMenuItemExt::createSpriteExtra(spr, [this](auto) {
-            ActivationPopup::create([this] { HubPopup::create(this)->show(); })->show();
+            if (S.unlocked) HubPopup::create(this)->show();
+            else ActivationPopup::create([this] { HubPopup::create(this)->show(); })->show();
         }));
         this->addChild(menu, 20);
     }

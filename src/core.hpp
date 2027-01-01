@@ -3,17 +3,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <functional>
-#include <string_view>
 #include <vector>
 
 namespace fc {
-
-// Local feature gate only. It is not security or DRM.
-inline bool validCode(std::string_view s) {
-    while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
-    while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
-    return s == "ganrbx809";
-}
 
 // All times are stored in 1/kSub of a physics tick, so sub-tick (CBF) inputs fit in an int.
 constexpr int kSub = 8;

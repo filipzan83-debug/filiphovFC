@@ -5,7 +5,7 @@ Frame window counter for Geometry Dash 2.2091, Windows and Android64, Geode 6.0.
 ## Status
 
 Compiles and packages for Android64 (test build with an unofficial NDK r29). The Windows build has not been compiled.
-**Nothing has been run in the game.** Only the scan and import logic (`src/core.hpp`, `src/import.hpp`) is tested.
+**Nothing has been run in the game.** Only the scan, import, key and website logic is tested.
 
 ## Build
 
@@ -19,6 +19,19 @@ Locally (Windows): install Visual Studio 2022 (Desktop C++), CMake and the Geode
     geode sdk install-binaries
     geode build
 
+## Website and keys (do this once)
+
+1. Make up a secret: at least 32 letters and digits. Never put it in a file in the repository.
+2. GitHub: **Settings > Secrets and variables > Actions > New repository secret**, name `FC_SECRET`.
+3. [Cloudflare](https://dash.cloudflare.com) (free): **Workers & Pages > Create > Worker**, paste `site/worker.js`, deploy.
+4. In the worker's **Settings > Variables**, add `SECRET` (type Secret, the same value) and `DOWNLOAD_URL`.
+5. Put the worker's address into `kSite` in `src/key.hpp`, then run the build.
+6. Publish the built `.geode` in a GitHub **Release** and use its file link as `DOWNLOAD_URL`.
+   Release files of a private repository are not public: use a second, public repository for them.
+
+Keys last 24 hours from the moment they are issued. They are checked offline, so someone who
+changes their PC clock or patches the mod can get around the check.
+
 ## Install
 
 - Windows: copy `filiphov.fc.geode` to `<Geometry Dash folder>\geode\mods\`.
@@ -28,7 +41,7 @@ Restart the game. F7 exists only on a keyboard; on a phone use **FC > Settings >
 
 ## Use
 
-1. Open a level, turn on practice mode, pause, press **FC**, enter the code `ganrbx809` (asked every time; a local gate, not security).
+1. Open a level, turn on practice mode, pause, press **FC** and enter your key (once per game start).
 2. **Record**, then play. Deaths rewind to the checkpoint. Recording ends when you complete the level or press **Stop**.
    Or **Import macro**: `.gdr`, `.gdr2`, `.gdr.json`, `.cml`.
 3. **Scan**. It replays the level many times. Pausing pauses it.
@@ -62,7 +75,7 @@ If the unchanged recording cannot be replayed, the scan stops and says so.
 ## Test checklist (not yet done)
 
 - [ ] Windows build passes; Android build loads on a phone
-- [ ] Wrong code shows an error; code is asked on every click
+- [ ] Wrong or expired key shows an error; a good key is asked once per game start; Get key and Paste work
 - [ ] Die several times while recording (hold through a respawn too), finish, then scan
 - [ ] Import each format; CBF on and off; dual mode
 - [ ] Record, scan and play a short level; check one window by hand in frame stepper
