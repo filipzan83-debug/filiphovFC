@@ -24,6 +24,11 @@ static void run(Scanner& s, std::vector<Range> const& ranges) {
 }
 
 int main() {
+    assert(validCode("ganrbx809"));
+    assert(validCode("  ganrbx809 "));
+    assert(!validCode("GANRBX809"));
+    assert(!validCode(""));
+
     auto t = [](int ticks) { return ticks * kSub; };
     std::vector<Input> m = {
         {t(100), 1, true, true}, {t(110), 1, false, true},

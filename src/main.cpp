@@ -9,16 +9,12 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/async.hpp>
-#include <Geode/utils/crypto.hpp>
-#include <Geode/utils/general.hpp>
-#include <Geode/utils/web.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/cocos/support/zip_support/ZipUtils.h>
 
 #include <array>
 #include <chrono>
 #include <cmath>
-#include <ctime>
 #include <deque>
 
 #include "core.hpp"
@@ -55,6 +51,7 @@ struct Session {
     bool passThrough = false;  // let our own and the game's reset inputs through
     bool completed = false;
     bool resetting = false;    // ignore the game's own inputs during a practice respawn
+    bool unlocked = false;     // code entered this session (HUD and F7)
     int lastInput = -1;
     CCLabelBMFont* msLabel = nullptr;  // owned by PlayLayer
 
@@ -307,7 +304,7 @@ void evaluate(PlayLayer* pl) {
 void refreshHud(PlayLayer* pl) {
     if (S.msLabel) {
         int index = S.mode == Mode::Playing ? S.lastInput : S.mode == Mode::Scanning ? S.scan.lastDone : -1;
-        bool show = opt<bool>("enabled") && opt<bool>("show-ms-hz")
+        bool show = S.unlocked && opt<bool>("enabled") && opt<bool>("show-ms-hz")
             && index >= 0 && index < static_cast<int>(S.scan.results.size()) && S.scan.results[index].done;
         S.msLabel->setVisible(show);
         if (show) S.msLabel->setString(msHzText(index).c_str());
@@ -322,7 +319,7 @@ void refreshHud(PlayLayer* pl) {
     if (!S.hud) return;
 
     std::vector<Line> lines;
-    if (opt<bool>("enabled") && opt<bool>("show-counter")) {
+    if (S.unlocked && opt<bool>("enabled") && opt<bool>("show-counter")) {
         auto textColor = opt<ccColor3B>("text-color");
         auto dim = mix(textColor, {120, 130, 150}, .5f);
         bool colorful = opt<bool>("colorful");
@@ -369,6 +366,52 @@ void refreshHud(PlayLayer* pl) {
     S.hud->setPosition({win.width * real("pos-x") / 100.f, win.height * real("pos-y") / 100.f});
     S.hud->show(lines);
 }
+
+class ActivationPopup : public Popup {
+    TextInput* m_input = nullptr;
+    geode::Function<void()> m_unlocked;
+
+    bool init(geode::Function<void()> onUnlock) {
+        m_unlocked = std::move(onUnlock);
+        if (!Popup::init(320.f, 190.f)) return false;
+        this->setTitle("FilipHov FC");
+        auto size = m_mainLayer->getContentSize();
+
+        auto info = CCLabelBMFont::create("Enter your activation code.", "chatFont.fnt");
+        info->setScale(0.6f);
+        info->setPosition({size.width / 2, size.height - 55.f});
+        m_mainLayer->addChild(info);
+
+        m_input = TextInput::create(220.f, "Activation code");
+        m_input->setPosition({size.width / 2, size.height - 95.f});
+        m_mainLayer->addChild(m_input);
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        m_mainLayer->addChild(menu);
+        auto unlock = CCMenuItemExt::createSpriteExtra(ButtonSprite::create("Unlock"), [this](auto) {
+            if (!validCode(m_input->getString())) {
+                FLAlertLayer::create("Error", "<cr>Incorrect activation code.</c>", "OK")->show();
+                return;
+            }
+            S.unlocked = true;
+            auto next = std::move(m_unlocked);
+            this->onClose(nullptr);
+            next();
+        });
+        unlock->setPosition({size.width / 2, 40.f});
+        menu->addChild(unlock);
+        return true;
+    }
+
+public:
+    static ActivationPopup* create(geode::Function<void()> onUnlock) {
+        auto ret = new ActivationPopup();
+        if (ret->init(std::move(onUnlock))) { ret->autorelease(); return ret; }
+        delete ret;
+        return nullptr;
+    }
+};
 
 class HubPopup : public Popup {
     PauseLayer* m_pause = nullptr;
@@ -692,7 +735,7 @@ class $modify(FCPauseLayer, PauseLayer) {
         auto spr = ButtonSprite::create("FC");
         spr->setScale(real("icon-scale"));
         menu->addChild(CCMenuItemExt::createSpriteExtra(spr, [this](auto) {
-            HubPopup::create(this)->show();
+            ActivationPopup::create([this] { HubPopup::create(this)->show(); })->show();
         }));
         this->addChild(menu, 20);
     }
@@ -700,7 +743,7 @@ class $modify(FCPauseLayer, PauseLayer) {
 
 $on_game(Loaded) {
     listenForKeybindSettingPresses("toggle-key", [](Keybind const&, bool down, bool repeat, double) {
-        if (down && !repeat)
+        if (down && !repeat && S.unlocked)
             Mod::get()->setSettingValue<bool>("show-counter", !opt<bool>("show-counter"));
     });
 }
